@@ -242,6 +242,7 @@ ENV TZ="Asia/Seoul" \
     EPG2XML_CONFIG="/epg2xml/epg2xml.json" \
     EPG2XML_CHANNELFILE="/epg2xml/Channel.json" \
     EPG2XML_XMLFILE="/epg2xml/xml/xmltv.xml"
+ENV PATH="/opt/epg2xml/bin:${PATH}"
 
 RUN \
     echo "**** install dependencies for epg2xml ****" && \
@@ -255,8 +256,8 @@ RUN \
         python3-lxml \
         python3-pip \
         python3-requests \
+        python3-venv \
         xml-twig-tools && \
-    rm /usr/lib/python*/EXTERNALLY-MANAGED && \
     echo "**** cleanup package lists ****" && \
     rm -rf /var/lib/apt/lists/*
 
@@ -265,7 +266,8 @@ RUN \
     if [ -z "${EPG2XML_VER:-}" ]; then \
         EPG2XML_VER=$(wget --no-check-certificate -O - -o /dev/null "https://api.github.com/repos/epg2xml/epg2xml/releases/latest" | jq -er '.tag_name'); \
     fi && \
-    python3 -m pip install "epg2xml[all] @ git+https://github.com/epg2xml/epg2xml.git@${EPG2XML_VER}" && \
+    python3 -m venv /opt/epg2xml && \
+    /opt/epg2xml/bin/pip install --no-cache-dir "epg2xml[all] @ git+https://github.com/epg2xml/epg2xml.git@${EPG2XML_VER}" && \
     echo "**** cleanup ****" && \
     rm -rf \
         /tmp/* \
