@@ -147,11 +147,35 @@ RUN \
     make check && \
     make DESTDIR=/libdvbcsa install
 
+############## comskip ##############
+FROM builder AS comskip
+
+ARG COMSKIP_COMMIT="9d10ec8e126b207e1eed3ddea550c6add48c4241"
+
+RUN \
+    echo "**** install comskip build-deps ****" && \
+    apt-get update && \
+    apt-get install -yq --no-install-recommends \
+        libargtable2-dev \
+        libavcodec-dev \
+        libavformat-dev \
+        libavutil-dev \
+        libswscale-dev && \
+    echo "**** comskip source ****" && \
+    git clone https://github.com/erikkaashoek/Comskip.git /tmp/comskip && \
+    git -C /tmp/comskip checkout "${COMSKIP_COMMIT}" && \
+    cd /tmp/comskip && \
+    ./autogen.sh && \
+    ./configure --disable-gui --prefix=/usr && \
+    make -j$(nproc) && \
+    make DESTDIR=/comskip install
+
 ############## collect stage ##############
 FROM base AS collector
 
 COPY --from=tvheadend /tvheadend/usr/ /bar/usr/
 COPY --from=libdvbcsa /libdvbcsa/usr/ /bar/usr/
+COPY --from=comskip /comskip/usr/bin/comskip /bar/usr/bin/comskip
 
 # COPY --from=ghcr.io/linuxserver/picons-builder /picons.tar.bz2 /picons.tar.bz2
 # RUN mkdir -p /bar/picons && tar xf /picons.tar.bz2 -C /bar/picons
@@ -173,8 +197,8 @@ RUN \
     echo "**** install runtime packages ****" && \
     apt-get update && \
     apt-get install -yq  --no-install-recommends \
-        comskip \
         ffmpeg \
+        libargtable2-0 \
         `# tvheadend` \
         bzip2 \
         curl \
