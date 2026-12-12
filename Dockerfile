@@ -40,7 +40,6 @@ RUN \
         libdvbcsa-dev \
         libhdhomerun-dev \
         libpcre2-dev \
-        libpcre3-dev \
         # libperl-dev \
         libssl-dev \
         liburiparser-dev \
