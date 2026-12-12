@@ -239,10 +239,10 @@ ARG EPG2XML_VER
 
 # default variables
 ENV TZ="Asia/Seoul" \
+    PATH="/opt/epg2xml/bin:${PATH}" \
     EPG2XML_CONFIG="/epg2xml/epg2xml.json" \
     EPG2XML_CHANNELFILE="/epg2xml/Channel.json" \
     EPG2XML_XMLFILE="/epg2xml/xml/xmltv.xml"
-ENV PATH="/opt/epg2xml/bin:${PATH}"
 
 RUN \
     echo "**** install dependencies for epg2xml ****" && \
@@ -251,11 +251,6 @@ RUN \
     apt-get install -yq --no-install-recommends \
         git \
         jq \
-        python3 \
-        python3-bs4 \
-        python3-lxml \
-        python3-pip \
-        python3-requests \
         python3-venv \
         xml-twig-tools && \
     echo "**** cleanup package lists ****" && \
