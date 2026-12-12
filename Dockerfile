@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 ############## base image ##############
-FROM ghcr.io/linuxserver/baseimage-ubuntu:noble AS base
+FROM ghcr.io/linuxserver/baseimage-ubuntu:resolute AS base
 FROM base AS builder
 
 ARG DEBIAN_FRONTEND="noninteractive"
