@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 ############## base image ##############
-FROM ghcr.io/linuxserver/baseimage-ubuntu:noble AS base
+FROM ghcr.io/linuxserver/baseimage-ubuntu:resolute AS base
 FROM base AS builder
 
 ARG DEBIAN_FRONTEND="noninteractive"
@@ -40,7 +40,6 @@ RUN \
         libdvbcsa-dev \
         libhdhomerun-dev \
         libpcre2-dev \
-        libpcre3-dev \
         # libperl-dev \
         libssl-dev \
         liburiparser-dev \
@@ -147,11 +146,35 @@ RUN \
     make check && \
     make DESTDIR=/libdvbcsa install
 
+############## comskip ##############
+FROM builder AS comskip
+
+ARG COMSKIP_COMMIT="9d10ec8e126b207e1eed3ddea550c6add48c4241"
+
+RUN \
+    echo "**** install comskip build-deps ****" && \
+    apt-get update && \
+    apt-get install -yq --no-install-recommends \
+        libargtable2-dev \
+        libavcodec-dev \
+        libavformat-dev \
+        libavutil-dev \
+        libswscale-dev && \
+    echo "**** comskip source ****" && \
+    git clone https://github.com/erikkaashoek/Comskip.git /tmp/comskip && \
+    git -C /tmp/comskip checkout "${COMSKIP_COMMIT}" && \
+    cd /tmp/comskip && \
+    ./autogen.sh && \
+    ./configure --disable-gui --prefix=/usr && \
+    make -j$(nproc) && \
+    make DESTDIR=/comskip install
+
 ############## collect stage ##############
 FROM base AS collector
 
 COPY --from=tvheadend /tvheadend/usr/ /bar/usr/
 COPY --from=libdvbcsa /libdvbcsa/usr/ /bar/usr/
+COPY --from=comskip /comskip/usr/bin/comskip /bar/usr/bin/comskip
 
 # COPY --from=ghcr.io/linuxserver/picons-builder /picons.tar.bz2 /picons.tar.bz2
 # RUN mkdir -p /bar/picons && tar xf /picons.tar.bz2 -C /bar/picons
@@ -173,8 +196,8 @@ RUN \
     echo "**** install runtime packages ****" && \
     apt-get update && \
     apt-get install -yq  --no-install-recommends \
-        comskip \
         ffmpeg \
+        libargtable2-0 \
         `# tvheadend` \
         bzip2 \
         curl \
@@ -216,6 +239,7 @@ ARG EPG2XML_VER
 
 # default variables
 ENV TZ="Asia/Seoul" \
+    PATH="/opt/epg2xml/bin:${PATH}" \
     EPG2XML_CONFIG="/epg2xml/epg2xml.json" \
     EPG2XML_CHANNELFILE="/epg2xml/Channel.json" \
     EPG2XML_XMLFILE="/epg2xml/xml/xmltv.xml"
@@ -227,13 +251,8 @@ RUN \
     apt-get install -yq --no-install-recommends \
         git \
         jq \
-        python3 \
-        python3-bs4 \
-        python3-lxml \
-        python3-pip \
-        python3-requests \
+        python3-venv \
         xml-twig-tools && \
-    rm /usr/lib/python*/EXTERNALLY-MANAGED && \
     echo "**** cleanup package lists ****" && \
     rm -rf /var/lib/apt/lists/*
 
@@ -242,7 +261,8 @@ RUN \
     if [ -z "${EPG2XML_VER:-}" ]; then \
         EPG2XML_VER=$(wget --no-check-certificate -O - -o /dev/null "https://api.github.com/repos/epg2xml/epg2xml/releases/latest" | jq -er '.tag_name'); \
     fi && \
-    python3 -m pip install "epg2xml[all] @ git+https://github.com/epg2xml/epg2xml.git@${EPG2XML_VER}" && \
+    python3 -m venv /opt/epg2xml && \
+    /opt/epg2xml/bin/pip install --no-cache-dir "epg2xml[all] @ git+https://github.com/epg2xml/epg2xml.git@${EPG2XML_VER}" && \
     echo "**** cleanup ****" && \
     rm -rf \
         /tmp/* \
